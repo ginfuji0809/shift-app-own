@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>排班记录</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root {
+            --bg: #d8ece5;
+            --card: #f4faf7;
+            --card-shadow: rgba(60,120,100,0.08);
+            --text: #2c3e3a;
+            --text-secondary: #6b8a82;
+            --border: #c2ddd4;
+            --accent: #4d8b72;
+            --accent-light: #e4f3ec;
+            --modal-bg: #f4faf7;
+            --input-border: #c2ddd4;
+            --overlay: rgba(0,0,0,0.35);
+            --delete-btn: #c08a8a;
+            --today-border: #4d8b72;
+        }
+
+        [data-theme="dark"] {
+            --bg: #1a1f2e;
+            --card: #242b3d;
+            --card-shadow: rgba(0,0,0,0.2);
+            --text: #e0e4ec;
+            --text-secondary: #8890a4;
+            --border: #353d52;
+            --accent: #6bab94;
+            --accent-light: #2a3545;
+            --modal-bg: #242b3d;
+            --input-border: #353d52;
+            --overlay: rgba(0,0,0,0.6);
+            --delete-btn: #b07070;
+            --today-border: #6bab94;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: env(safe-area-inset-bottom);
+            transition: background 0.3s, color 0.3s;
+        }
+
+        .header {
+            background: var(--card);
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            transition: background 0.3s;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .theme-toggle {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 6px;
+            line-height: 1;
+        }
+
+        .theme-toggle:active {
+            opacity: 0.6;
+        }
+
+        .month-nav {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .month-nav button {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+            color: var(--accent);
+        }
+
+        .month-nav button:active {
+            background: var(--accent-light);
+        }
+
+        .month-nav .month-label {
+            font-size: 16px;
+            font-weight: 500;
+            min-width: 120px;
+            text-align: center;
+        }
+
+        .calendar {
+            background: var(--card);
+            margin: 12px;
+            border-radius: 14px;
+            padding: 14px;
+            box-shadow: 0 2px 8px var(--card-shadow);
+            transition: background 0.3s;
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            margin-bottom: 8px;
+        }
+
+        .weekdays span {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .days {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+
+        .day-cell {
+            aspect-ratio: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            cursor: pointer;
+            position: relative;
+            font-size: 14px;
+            transition: transform 0.1s;
+            gap: 1px;
+        }
+
+        .day-cell:active {
+            transform: scale(0.92);
+        }
+
+        .day-cell.empty {
+            cursor: default;
+        }
+
+        .day-cell .day-num {
+            font-weight: 500;
+            z-index: 1;
+            line-height: 1.1;
+        }
+
+        .day-cell .shift-label {
+            font-size: 8px;
+            font-weight: 600;
+            z-index: 1;
+            opacity: 0.9;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .day-cell.has-shift {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .day-cell.today {
+            border: 2px solid var(--today-border);
+        }
+
+        .day-cell .note-indicator {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 5px;
+            height: 5px;
+            background: #d46b6b;
+            border-radius: 50%;
+        }
+
+        /* 图例 */
+        .legend {
+            margin: 0 12px 12px;
+            background: var(--card);
+            border-radius: 14px;
+            padding: 12px 16px;
+            box-shadow: 0 2px 8px var(--card-shadow);
+            transition: background 0.3s;
+        }
+
+        .legend-title {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .legend-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 4px;
+        }
+
+        /* 弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--overlay);
+            z-index: 200;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--modal-bg);
+            border-radius: 18px 18px 0 0;
+            width: 100%;
+            max-width: 500px;
+            padding: 20px;
+            padding-bottom: calc(20px + env(safe-area-inset-bottom));
+            animation: slideUp 0.3s ease;
+            transition: background 0.3s;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .modal-header h2 {
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            background: var(--border);
+            border: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+        }
+
+        .shift-options {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .shift-btn {
+            padding: 10px 6px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            background: var(--card);
+            font-size: 12px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+            color: var(--text);
+        }
+
+        .shift-btn:active {
+            transform: scale(0.96);
+        }
+
+        .shift-btn.selected {
+            border-color: var(--accent);
+            background: var(--accent-light);
+        }
+
+        .shift-btn .shift-color-bar {
+            height: 4px;
+            border-radius: 2px;
+            margin-bottom: 6px;
+        }
+
+        .custom-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--input-border);
+            border-radius: 10px;
+            font-size: 14px;
+            margin-bottom: 12px;
+            outline: none;
+            background: var(--card);
+            color: var(--text);
+        }
+
+        .custom-input:focus {
+            border-color: var(--accent);
+        }
+
+        .note-input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--input-border);
+            border-radius: 10px;
+            font-size: 14px;
+            margin-bottom: 16px;
+            outline: none;
+            resize: none;
+            height: 60px;
+            background: var(--card);
+            color: var(--text);
+        }
+
+        .note-input:focus {
+            border-color: var(--accent);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-save {
+            flex: 1;
+            padding: 14px;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .btn-save:active {
+            opacity: 0.85;
+        }
+
+        .btn-delete {
+            padding: 14px 20px;
+            background: var(--delete-btn);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        .btn-delete:active {
+            opacity: 0.85;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>排班记录</h1>
+            <button class="theme-toggle" id="themeToggle" aria-label="切换夜间模式">🌙</button>
+        </div>
+        <div class="month-nav">
+            <button id="prevMonth">‹</button>
+            <span class="month-label" id="monthLabel"></span>
+            <button id="nextMonth">›</button>
+        </div>
+    </div>
+
+    <div class="calendar">
+        <div class="weekdays">
+            <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+        </div>
+        <div class="days" id="daysGrid"></div>
+    </div>
+
+    <div class="legend">
+        <div class="legend-title">班次图例</div>
+        <div class="legend-items" id="legendItems"></div>
+    </div>
+
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 id="modalTitle">选择班次</h2>
+                <button class="modal-close" id="modalClose">×</button>
+            </div>
+            <div class="shift-options" id="shiftOptions"></div>
+            <input type="text" class="custom-input" id="customShift" placeholder="自定义班次（如：8:00-16:00）">
+            <textarea class="note-input" id="noteInput" placeholder="备注..."></textarea>
+            <div class="modal-actions">
+                <button class="btn-delete" id="btnDelete" style="display:none">删除</button>
+                <button class="btn-save" id="btnSave">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 预设班次 - 低饱和度配色 + emoji
+        const SHIFTS = [
+            { id: '8-5', label: '8:00-17:00', short: '8-5', color: '#7aadcf', emoji: '🌅' },
+            { id: '9-6', label: '9:00-18:00', short: '9-6', color: '#6b9dbd', emoji: '☀️' },
+            { id: '930-1830', label: '9:30-18:30', short: '9½-6½', color: '#7bab8e', emoji: '🌿' },
+            { id: '9-3', label: '9:00-15:00', short: '9-3', color: '#a8c686', emoji: '🍃' },
+            { id: '10-7', label: '10:00-19:00', short: '10-7', color: '#c4a46d', emoji: '🌻' },
+            { id: '1-10', label: '13:00-22:00', short: '1-10', color: '#9b8bb8', emoji: '🌙' },
+            { id: '2-11', label: '14:00-23:00', short: '2-11', color: '#c08a8a', emoji: '🌛' },
+            { id: '16-22', label: '16:00-22:00', short: '16-22', color: '#8b7db8', emoji: '🌆' },
+            { id: 'rest', label: '休息', short: '休', color: '#a0a0a0', emoji: '😴' },
+        ];
+
+        const CUSTOM_COLOR = '#7fb5b0';
+
+        // 夜间模式
+        function initTheme() {
+            const saved = localStorage.getItem('shiftTheme');
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.getElementById('themeToggle').textContent = '☀️';
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                document.getElementById('themeToggle').textContent = '🌙';
+                localStorage.setItem('shiftTheme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                document.getElementById('themeToggle').textContent = '☀️';
+                localStorage.setItem('shiftTheme', 'dark');
+            }
+        }
+
+        // 数据存储
+        function getData() {
+            return JSON.parse(localStorage.getItem('shiftData') || '{}');
+        }
+
+        function saveData(data) {
+            localStorage.setItem('shiftData', JSON.stringify(data));
+        }
+
+        // 状态
+        let currentYear, currentMonth;
+        let selectedDate = null;
+
+        // 初始化
+        function init() {
+            initTheme();
+            const now = new Date();
+            currentYear = now.getFullYear();
+            currentMonth = now.getMonth();
+            renderCalendar();
+            renderLegend();
+            bindEvents();
+        }
+
+        // 渲染日历
+        function renderCalendar() {
+            const monthLabel = document.getElementById('monthLabel');
+            monthLabel.textContent = `${currentYear}年${currentMonth + 1}月`;
+
+            const grid = document.getElementById('daysGrid');
+            grid.innerHTML = '';
+
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+            const today = new Date();
+            const data = getData();
+
+            // 空白填充
+            for (let i = 0; i < firstDay; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'day-cell empty';
+                grid.appendChild(cell);
+            }
+
+            // 日期
+            for (let d = 1; d <= daysInMonth; d++) {
+                const cell = document.createElement('div');
+                const dateKey = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const entry = data[dateKey];
+
+                cell.className = 'day-cell';
+                let shortLabel = '';
+                let cellEmoji = '';
+
+                if (entry) {
+                    const shift = SHIFTS.find(s => s.id === entry.shiftId);
+                    if (shift) {
+                        cell.classList.add('has-shift');
+                        cell.style.background = shift.color;
+                        shortLabel = shift.short;
+                        cellEmoji = shift.emoji;
+                    } else if (entry.custom) {
+                        cell.classList.add('has-shift');
+                        cell.style.background = CUSTOM_COLOR;
+                        shortLabel = entry.custom.length > 5 ? entry.custom.substring(0, 5) : entry.custom;
+                        cellEmoji = '✏️';
+                    }
+                }
+
+                if (today.getFullYear() === currentYear && today.getMonth() === currentMonth && today.getDate() === d) {
+                    cell.classList.add('today');
+                }
+
+                const numSpan = document.createElement('span');
+                numSpan.className = 'day-num';
+                numSpan.textContent = d;
+                cell.appendChild(numSpan);
+
+                if (shortLabel) {
+                    const labelSpan = document.createElement('span');
+                    labelSpan.className = 'shift-label';
+                    labelSpan.textContent = cellEmoji + shortLabel;
+                    cell.appendChild(labelSpan);
+                }
+
+                if (entry && entry.note) {
+                    const dot = document.createElement('span');
+                    dot.className = 'note-indicator';
+                    cell.appendChild(dot);
+                }
+
+                cell.dataset.date = dateKey;
+                cell.addEventListener('click', () => openModal(dateKey, d));
+                grid.appendChild(cell);
+            }
+        }
+
+        // 渲染图例
+        function renderLegend() {
+            const container = document.getElementById('legendItems');
+            container.innerHTML = '';
+            SHIFTS.forEach(s => {
+                const item = document.createElement('div');
+                item.className = 'legend-item';
+                item.innerHTML = `<span class="legend-color" style="background:${s.color}"></span><span>${s.emoji} ${s.label}</span>`;
+                container.appendChild(item);
+            });
+            const custom = document.createElement('div');
+            custom.className = 'legend-item';
+            custom.innerHTML = `<span class="legend-color" style="background:${CUSTOM_COLOR}"></span><span>✏️ 自定义</span>`;
+            container.appendChild(custom);
+        }
+
+        // 打开弹窗
+        function openModal(dateKey, day) {
+            selectedDate = dateKey;
+            const data = getData();
+            const entry = data[dateKey];
+
+            document.getElementById('modalTitle').textContent = `${currentMonth + 1}月${day}日`;
+            document.getElementById('modalOverlay').classList.add('active');
+
+            const optionsContainer = document.getElementById('shiftOptions');
+            optionsContainer.innerHTML = '';
+            SHIFTS.forEach(s => {
+                const btn = document.createElement('button');
+                btn.className = 'shift-btn';
+                if (entry && entry.shiftId === s.id) btn.classList.add('selected');
+                btn.innerHTML = `<div class="shift-color-bar" style="background:${s.color}"></div>${s.emoji} ${s.label}`;
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.shift-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                    btn.dataset.shiftId = s.id;
+                    document.getElementById('customShift').value = '';
+                });
+                btn.dataset.shiftId = s.id;
+                optionsContainer.appendChild(btn);
+            });
+
+            document.getElementById('customShift').value = entry?.custom || '';
+            document.getElementById('noteInput').value = entry?.note || '';
+            document.getElementById('btnDelete').style.display = entry ? 'block' : 'none';
+        }
+
+        // 关闭弹窗
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.remove('active');
+            selectedDate = null;
+        }
+
+        // 保存
+        function save() {
+            if (!selectedDate) return;
+            const data = getData();
+            const selectedBtn = document.querySelector('.shift-btn.selected');
+            const customValue = document.getElementById('customShift').value.trim();
+            const noteValue = document.getElementById('noteInput').value.trim();
+
+            if (!selectedBtn && !customValue) {
+                closeModal();
+                return;
+            }
+
+            const entry = {};
+            if (selectedBtn && !customValue) {
+                entry.shiftId = selectedBtn.dataset.shiftId;
+            } else if (customValue) {
+                entry.custom = customValue;
+            }
+            if (noteValue) entry.note = noteValue;
+
+            data[selectedDate] = entry;
+            saveData(data);
+            renderCalendar();
+            closeModal();
+        }
+
+        // 删除
+        function deleteEntry() {
+            if (!selectedDate) return;
+            const data = getData();
+            delete data[selectedDate];
+            saveData(data);
+            renderCalendar();
+            closeModal();
+        }
+
+        // 事件绑定
+        function bindEvents() {
+            document.getElementById('prevMonth').addEventListener('click', () => {
+                currentMonth--;
+                if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+                renderCalendar();
+            });
+
+            document.getElementById('nextMonth').addEventListener('click', () => {
+                currentMonth++;
+                if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+                renderCalendar();
+            });
+
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+            document.getElementById('modalClose').addEventListener('click', closeModal);
+            document.getElementById('modalOverlay').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) closeModal();
+            });
+            document.getElementById('btnSave').addEventListener('click', save);
+            document.getElementById('btnDelete').addEventListener('click', deleteEntry);
+        }
+
+        init();
+
+        // 注册 Service Worker (PWA 离线支持)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js');
+        }
+    </script>
+</body>
+</html>
